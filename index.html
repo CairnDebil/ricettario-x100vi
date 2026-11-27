@@ -55,7 +55,16 @@ input[type=text],input[type=number],input[type=search],select,textarea{width:100
 textarea{min-height:90px;resize:vertical}
 .name{font:600 22px Archivo,system-ui,sans-serif;border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;padding:6px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 20px;margin-top:16px}
-.f label{display:flex;justify-content:space-between;gap:8px;font:600 14px 'Archivo Narrow',Archivo,system-ui,sans-serif;color:var(--mute);margin-bottom:4px}
+.f{position:relative}
+.lh{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.lh output{margin-left:auto}
+.q{min-height:0;width:22px;height:22px;padding:0;border-radius:50%;font:600 13px/1 Archivo,system-ui,sans-serif;color:var(--mute);background:transparent;flex:none;position:relative}
+.q::after{content:'';position:absolute;inset:-11px}
+.tip{position:absolute;left:0;right:0;bottom:100%;margin-bottom:6px;z-index:5;background:var(--dial);color:#ecebe7;font-size:14px;line-height:1.45;padding:10px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;visibility:hidden;opacity:0;transition:opacity .15s,visibility 0s .15s}
+.f.open .tip{visibility:visible;opacity:1;transition:opacity .15s}
+@media(hover:hover){.f:hover .tip{visibility:visible;opacity:1;transition:opacity .15s .35s,visibility 0s .35s}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none!important}}
+.f label{display:block;font:600 14px 'Archivo Narrow',Archivo,system-ui,sans-serif;color:var(--mute)}
 .f output{color:var(--ink);font:600 15px Archivo,system-ui,sans-serif;white-space:nowrap}
 .f input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .sec{font:600 13px 'Archivo Narrow',Archivo,system-ui,sans-serif;color:var(--acc);margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
@@ -433,10 +442,35 @@ function fields(r){const mono=MONO.has(+r.film);return [
     .concat(mono?[RNG('monoWC','Mono caldo/freddo',-18,18,1),RNG('monoMG','Mono magenta/verde',-18,18,1)]:[RNG('color','Colore',-4,4,1)])],
   ['Dettaglio',[RNG('sharp','Nitidezza',-4,4,1),RNG('nr','Riduzione rumore ISO alti',-4,4,1),RNG('clarity','Chiarezza',-5,5,1)]]
 ];}
-function fieldHTML(f,r){const id='f_'+f.k,v=r[f.k];
-  if(f.t==='sel') return `<div class="f"><label for="${id}">${f.l}</label><select id="${id}" data-k="${f.k}">${f.arr.map(([val,t])=>`<option value="${val}"${+v===val?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
-  if(f.t==='num') return `<div class="f"><label for="${id}">${f.l}</label><input type="number" id="${id}" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"></div>`;
-  return `<div class="f"><label for="${id}">${f.l}<output id="o_${f.k}">${f.fmt(v)}</output></label><input type="range" id="${id}" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"></div>`;}
+const HELP={
+ film:'La base di tutta la ricetta: decide colori, contrasto e carattere generale dell\'immagine. Ogni simulazione imita una pellicola Fujifilm (es. Classic Chrome = colori tenui e ombre decise; Velvia = colori vividi; Acros = bianco e nero nitido).',
+ grain:'Aggiunge una grana simile a quella della pellicola. «Debole/Forte» indica quanto si vede, «piccola/grande» la dimensione dei granelli. Pellicole a 100 ISO: Off o debole piccola; 400 ISO: piccola; pellicole veloci o scadute: forte grande.',
+ cc:'Aumenta le gradazioni nei colori molto saturi (rossi, gialli, verdi): i colori diventano più densi e profondi, meno «piatti». Forte dà un look più ricco, da diapositiva.',
+ ccb:'Come il Color Chrome ma solo per i blu: cieli e mare più profondi e scuri. Sulla X100VI i blu sono già intensi, quindi usalo con moderazione.',
+ skin:'Leviga la pelle nei ritratti. Per un look da pellicola di solito si lascia su Off, perché ammorbidisce i dettagli.',
+ wb:'Stabilisce la «temperatura» dei colori: è lo strumento principale per dare a una ricetta la dominante tipica di un rullino. Un valore fisso (es. Luce diurna o un valore in Kelvin) rende il look sempre uguale; Auto si adatta alla luce ma è meno «rullino».',
+ kelvin:'Temperatura colore in gradi Kelvin, da 2500 a 10000. Numeri bassi = immagine più fredda (blu), numeri alti = più calda (gialla/arancio). 5500–5600 K è la luce del giorno neutra.',
+ wbR:'Sposta i colori verso il rosso (valori positivi) o verso il ciano (negativi). Si usa insieme allo spostamento blu per creare la dominante del rullino.',
+ wbB:'Sposta i colori verso il blu (valori positivi) o verso il giallo (negativi). Valori negativi scaldano l\'immagine, positivi la raffreddano.',
+ drp:'Comprime automaticamente il contrasto in scene molto forti. Se è attiva, la fotocamera ignora gamma dinamica, luci e ombre della ricetta: per le ricette di solito si lascia Off.',
+ dr:'Protegge le alte luci dalla bruciatura, come la latitudine di una pellicola negativa. DR200 richiede almeno ISO 250, DR400 almeno ISO 500. DR100 = nessuna protezione, contrasto più «diapositiva».',
+ hl:'Curva delle alte luci (le parti chiare). Valori negativi = luci più morbide e dettagliate; positivi = luci più brillanti e dure.',
+ sh:'Curva delle ombre (le parti scure). Valori positivi = ombre più scure e immagine più contrastata; negativi = ombre più aperte e morbide.',
+ color:'Saturazione dei colori: valori positivi rendono i colori più intensi, negativi più spenti e desaturati.',
+ monoWC:'Solo per bianco e nero: vira l\'immagine verso un tono caldo (valori positivi, come una stampa seppia leggera) o freddo (negativi, azzurrato).',
+ monoMG:'Solo per bianco e nero: vira l\'immagine verso il magenta (valori positivi) o verso il verde (negativi).',
+ sharp:'Nitidezza dei contorni. Valori negativi danno un aspetto più morbido e analogico; positivi un aspetto più inciso e digitale.',
+ nr:'Riduzione del rumore ad alti ISO. Valori bassi (−4/−2) lasciano più dettaglio e una texture più simile alla pellicola; valori alti puliscono ma rendono l\'immagine più «plastica».',
+ clarity:'Microcontrasto dei dettagli medi. Positivo = immagine più incisa e materica; negativo = più morbida e sognante. Con valori diversi da 0 il salvataggio delle foto è un po\' più lento.',
+ iso:'L\'ISO non viene salvato nel banco C: annotalo qui e impostalo tu sulla fotocamera. Ricorda i minimi di DR200 (ISO 250) e DR400 (ISO 500).',
+ ev:'La compensazione dell\'esposizione non viene salvata nel banco C: annotala qui e impostala con la ghiera. Le ricette da negativa di solito vogliono +1/3…+1, quelle da diapositiva 0…−1/3.',
+ notes:'Appunti liberi: luce ideale, soggetti, da dove nasce la ricetta. Restano solo nell\'archivio.'
+};
+function tipHTML(k){return HELP[k]?`<button type="button" class="q" aria-label="Cosa fa" aria-expanded="false" data-q="${k}">?</button><div class="tip" role="tooltip" id="t_${k}">${esc(HELP[k])}</div>`:'';}
+function fieldHTML(f,r){const id='f_'+f.k,v=r[f.k],head=(extra='')=>`<div class="lh"><label for="${id}">${f.l}</label>${tipHTML(f.k)}${extra}</div>`;
+  if(f.t==='sel') return `<div class="f">${head()}<select id="${id}" data-k="${f.k}" aria-describedby="t_${f.k}">${f.arr.map(([val,t])=>`<option value="${val}"${+v===val?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+  if(f.t==='num') return `<div class="f">${head()}<input type="number" id="${id}" data-k="${f.k}" aria-describedby="t_${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"></div>`;
+  return `<div class="f">${head(`<output id="o_${f.k}">${f.fmt(v)}</output>`)}<input type="range" id="${id}" data-k="${f.k}" aria-describedby="t_${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${esc(v)}"></div>`;}
 function renderEditor(){
   const r=cur(), mono=MONO.has(+r.film);
   $('editor').innerHTML=`<input class="name" id="f_name" data-k="name" value="${esc(r.name)}" aria-label="Nome ricetta">
@@ -445,11 +479,15 @@ function renderEditor(){
   ${+r.drp!==0?'<p class="hint">Con la priorità gamma dinamica attiva la fotocamera gestisce da sola gamma dinamica, luci e ombre: quei valori non vengono inviati.</p>':''}
   ${mono?'<p class="hint">Simulazione in bianco e nero: al posto del Colore si usano le tonalità mono.</p>':''}
   <h3 class="sec">Note (restano solo nell'archivio)</h3>
-  <div class="grid"><div class="f"><label for="f_iso">ISO</label><input type="text" id="f_iso" data-k="iso" value="${esc(r.iso)}" placeholder="es. Auto fino a 6400"></div>
-  <div class="f"><label for="f_ev">Compensazione esposizione</label><input type="text" id="f_ev" data-k="ev" value="${esc(r.ev)}" placeholder="es. da 0 a +2/3"></div></div>
-  <div class="f" style="margin-top:14px"><label for="f_notes">Appunti</label><textarea id="f_notes" data-k="notes">${esc(r.notes)}</textarea></div>
+  <div class="grid"><div class="f"><div class="lh"><label for="f_iso">ISO</label>${tipHTML('iso')}</div><input type="text" id="f_iso" data-k="iso" value="${esc(r.iso)}" placeholder="es. Auto fino a 6400"></div>
+  <div class="f"><div class="lh"><label for="f_ev">Compensazione esposizione</label>${tipHTML('ev')}</div><input type="text" id="f_ev" data-k="ev" value="${esc(r.ev)}" placeholder="es. da 0 a +2/3"></div></div>
+  <div class="f" style="margin-top:14px"><div class="lh"><label for="f_notes">Appunti</label>${tipHTML('notes')}</div><textarea id="f_notes" data-k="notes">${esc(r.notes)}</textarea></div>
   <p class="hint">ISO ed esposizione non fanno parte del banco C: impostali tu sulla fotocamera.</p>`;
 }
+$('editor').addEventListener('click',e=>{const q=e.target.closest('.q');
+  document.querySelectorAll('#editor .f.open').forEach(f=>{if(!q||f!==q.closest('.f')){f.classList.remove('open');const b=f.querySelector('.q');b&&b.setAttribute('aria-expanded','false');}});
+  if(q){const f=q.closest('.f'),on=f.classList.toggle('open');q.setAttribute('aria-expanded',on);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('#editor .f.open').forEach(f=>f.classList.remove('open'));});
 $('editor').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;const r=cur();
   r[k]=(el.type==='range'||el.tagName==='SELECT'||el.type==='number')?+el.value:el.value;
   const o=$('o_'+k); if(o) o.textContent=sg(el.value);
